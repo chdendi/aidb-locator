@@ -1,123 +1,169 @@
-# aidb-locator
+<div align="right">
 
-AI 驱动的 Android 调试桥 — 通过 CLI 和 MCP Server 实现 Android UI 检查与操控。
+**中文** | [English](./README_en.md)
 
-[English](README_en.md)
+</div>
 
-> 基于 [CodeLocator](https://github.com/bytedance/CodeLocator) 协议构建，无需依赖 Android Studio。Apache 2.0 协议。
+<h1 align="center">aidb-locator</h1>
 
-## Web UI（推荐 ⭐）
+<p align="center">
+  <strong>脱离 Android Studio 的 Android UI 调试桥 —— Web Inspector · MCP Server · CLI 三位一体</strong>
+</p>
 
-最简单的使用方式：浏览器里直接看、点、改。
+<p align="center">
+  <a href="https://github.com/chdendi/aidb-locator/actions/workflows/ci.yml">
+    <img src="https://github.com/chdendi/aidb-locator/actions/workflows/ci.yml/badge.svg" alt="CI">
+  </a>
+  <img src="https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat&logo=python&logoColor=white" alt="Python 3.10+">
+  <img src="https://img.shields.io/badge/MCP-Compatible-6E56CF?style=flat" alt="MCP Compatible">
+  <a href="./LICENSE">
+    <img src="https://img.shields.io/badge/License-Apache_2.0-blue.svg" alt="License: Apache-2.0">
+  </a>
+</p>
 
-```bash
-pip3 install git+https://github.com/chdendi/aidb-locator.git
-aidb-ui                         # 启动本地服务，自动打开浏览器
-```
+<p align="center">
+  基于字节跳动 <a href="https://github.com/bytedance/CodeLocator">CodeLocator</a> 协议构建：让开发者在浏览器里像 Figma 一样检查并实时修改真机 View，也让 AI Coding Agent 通过 MCP 直接看见、定位并验证 Android UI。
+</p>
+
+---
 
 ![aidb-ui screenshot](docs/img/aidb-ui-screenshot.png)
 
-**核心交互**
+<!-- 📸 可选补充交互 GIF（录屏：点击截图命中 View → Figma 测距 → 实时改文字/Padding → 一键撤销）：
+![aidb-ui interactive demo](docs/img/aidb-ui-demo.gif)
+-->
 
-- **三栏布局**：左 view 树 + 中间设备截图 + 右属性/编辑面板，分隔条可拖动；列宽根据内容自动 fit
-- **点击截图任意位置** → 自动找到对应 view（智能跳过透明 overlay 容器）
-- **悬停截图** → 红虚框跟随；selected ↔ hover 之间显示 **Figma 风格距离测量**（含 margin 边沿）
-- **选中节点** → 树自动展开 + 滚动到对应行；canvas 上叠加 padding（绿）+ margin（黄）半透明区
-- **触控板双指捏合**缩放截图，双指滚动平移
+## 为什么做它？
 
-**编辑能力（所见即所得）**
+- **对开发者**：不需要打开沉重的 Android Studio Layout Inspector，一条 `aidb-ui` 即可在浏览器中查看 View 树、透明层穿透点选、Figma 风格间距测量、所见即所得修改属性与一键撤销。
+- **对 AI Agent**：补齐移动端视觉与 UI 操控原语——通过标准 MCP Server 暴露 10 个结构化工具，支持抓取 View 树、坐标命中、实时属性修改、单 View 渲染截图、深度链接跳转与应用文件读写。
+- **工程克制**：一套协议核心（`adb → protocol → models → commands`）同时驱动 Web UI、MCP Server 与 CLI，全命令采用 `shlex.quote` 参数转义与安全临时文件自动清理，兼容 QEMU 模拟器截图超时回退。
 
-- 文字 / Padding / Margin / 透明度 / 背景色 / 文字色 / 文字大小 / 可见性 / 宽高 / 位移 / 缩放
-- 颜色支持 picker + ARGB hex 双向
-- **应用 / 撤销 状态机**：未改不显示按钮；改了 → 应用；apply 后 → 撤销可一键还原；占位避免布局抖动
-- 应用编辑后**自动刷新且保留焦点**（按 mem_addr 在新树中找回选中节点）
+---
 
-**导出 / 协作**
+## 快速开始
 
-- **📋 Copy element**：节点详情 + 完整层级链 + Activity / Fragments，markdown 格式，直接喂 AI
-- **📋 copy 改动**：所有 applied 改动汇总（label · 原值 → 新值）+ element 信息
-- 导出 layout JSON / 单 view 渲染截图
-- 顶栏 Activity / Fragment 信息；多设备下拉切换；底栏 Schema 跳转
-
-**启动选项**
+### 1. 安装（前置：`adb` 在 PATH 中，被测 Debug 包已集成 CodeLocator SDK）
 
 ```bash
-aidb-ui --port 8888             # 指定端口
-aidb-ui --no-browser            # 只起服务不开浏览器
-aidb-ui --host 0.0.0.0          # 局域网共享（会打印安全警告）
+pip install git+https://github.com/chdendi/aidb-locator.git
 ```
 
-> 没看到 view 树？右侧会有橙色提示。常见原因：装的不是 debug 包 / 当前页面不是你的 app / SDK 未集成。截图功能不依赖 SDK，仍可用。
+### 2. 三种使用方式
 
-## 它能做什么
+| 入口 | 启动命令 | 适用场景 |
+|------|----------|----------|
+| **Web UI（推荐）** | `aidb-ui` | 浏览器可视化检查、Figma 标尺测距、所见即所得改样式、导出独立 HTML 快照 |
+| **MCP Server** | `aidb serve` | 接入 Claude Code / Cursor，让 AI Agent 自动查布局、验证 UI 修改与截单 View |
+| **CLI** | `aidb layout` / `aidb edit` | 终端脚本、自动化验证与快速定位 |
 
-aidb-locator 让 AI agent 具备 Android UI 调试的基础能力：
+---
 
-| 能力 | CLI 命令 | 说明 |
-|------|----------|------|
-| View 层级树 | `aidb layout` | 获取完整 View 树 + Activity/Fragment 信息 |
-| View 属性编辑 | `aidb edit` | 实时修改 padding、margin、文字、可见性等 |
-| 触摸定位 | `aidb touch` | 给定坐标，返回对应的 View |
-| 模拟点击 | `aidb click` | 在指定坐标触发点击事件 |
-| 深度链接 | `aidb schema` | 发送 Schema URL 跳转页面 |
-| 文件浏览 | `aidb files` | 获取应用文件系统目录树 |
-| 文件操作 | `aidb file-op` | 复制、移动、删除应用内文件 |
-| View 截图 | `aidb capture` | 获取单个 View 的渲染截图 |
-| 数据读取 | `aidb view-data` | 获取 View 绑定的数据 |
-| 数据设置 | `aidb view-data --set` | 设置 View 上的数据 |
-
-## 安装
+## Web UI 核心交互
 
 ```bash
-pip3 install git+https://github.com/chdendi/aidb-locator.git
+aidb-ui                  # 自动选端口并打开浏览器
+aidb-ui --port 8888      # 指定端口
+aidb-ui --no-browser     # 仅启动服务
+aidb-ui --host 0.0.0.0   # 局域网共享（打印安全警告）
 ```
 
-> **注意：** 请使用 `pip3`，不要使用 `pip`。`pip` 可能指向 Python 2.7，不支持 `pyproject.toml` 构建。
+- **三栏布局与精准命中**：左 View 树 + 中间真机截图 + 右侧属性/编辑面板；点击截图任意位置自动跳过透明 overlay 容器命中目标 View；悬停展示红虚框及 **selected ↔ hover 间的 Figma 风格距离标尺**；选中节点自动展开树并叠加 padding（绿）/ margin（黄）可视化层；支持触控板双指捏合缩放与平移。
+- **所见即所得编辑 + 撤销状态机**：实时修改文字、Padding、Margin、透明度、背景色、文字色/字号、可见性、宽高、位移与缩放；修改后自动刷新并按 `mem_addr` 保持焦点，支持一键撤销。
+- **AI 协作导出**：一键 **Copy element**（完整层级链 + Activity/Fragment + 属性 Markdown，直接喂给 AI）、**Copy 改动**（原值 → 新值汇总）、导出离线独立 HTML 快照与单 View 渲染截图。
 
-### 前置条件
+> 没看到 View 树？右侧会有橙色提示（常见原因：非 Debug 包 / 当前页面不是目标 App / 未集成 CodeLocator SDK）。截图功能不依赖 SDK，仍可独立使用。
 
-- Android 设备已集成 CodeLocator SDK（debug 包）
-- 系统 PATH 中包含 `adb`
+---
 
-## CLI 使用
+## MCP Server：让 AI Agent 直接操控与验证 UI
+
+在 Claude Code / Cursor 中注册：
+
+```json
+{
+  "mcpServers": {
+    "aidb-locator": {
+      "command": "aidb",
+      "args": ["serve"]
+    }
+  }
+}
+```
+
+**典型 AI 协作闭环示例**：
+
+> 你：“检查当前 Android 详情页主按钮的 padding 和文字颜色，把左右 padding 临时调成 24dp 截张图给我确认。”
+>
+> Agent 自动调用：`aidb_grab_layout`（定位目标按钮的 `mem_addr` 与当前属性）→ `aidb_edit_view(edit_type="P", value="24,12,24,12")`（真机实时生效）→ `aidb_capture_view`（返回修改后的 View 渲染 PNG 供核对）。
+
+| MCP Tool | 对应 CLI | 能力说明 |
+|----------|----------|----------|
+| `aidb_grab_layout` | `aidb layout` | 获取完整 View 层级树 + Activity / Fragment / Schema |
+| `aidb_edit_view` | `aidb edit` | 实时编辑 View 属性（文字、边距、颜色、可见性等） |
+| `aidb_get_touch_view` | `aidb touch` | 按屏幕坐标定位命中的 View |
+| `aidb_mock_touch` | `aidb click` | 模拟点击指定坐标 |
+| `aidb_send_schema` | `aidb schema` | 发送 Deep Link Schema 跳转页面 |
+| `aidb_list_files` | `aidb files` | 获取应用沙箱文件目录树 |
+| `aidb_operate_file` | `aidb file-op` | 复制、移动、删除应用内文件 |
+| `aidb_capture_view` | `aidb capture` | 抓取单个 View 渲染截图（返回 PNG） |
+| `aidb_get_view_data` | `aidb view-data` | 读取 View 绑定数据 |
+| `aidb_set_view_data` | `aidb view-data --set` | 写入 View 绑定数据 |
+
+---
+
+## 架构设计
+
+```mermaid
+flowchart LR
+    subgraph Interfaces["薄适配层 (Thin Adapters)"]
+        UI["Web UI<br/>FastAPI + Canvas<br/>(ui/server.py)"]
+        MCP["MCP Server<br/>Claude Code / Cursor<br/>(mcp_server.py)"]
+        CLI["Click CLI<br/>终端与脚本<br/>(cli.py)"]
+    end
+
+    subgraph Core["协议与能力核心"]
+        CMD["CodeLocator API<br/>10 项高层能力<br/>(commands.py)"]
+        PROTO["Protocol Codec<br/>Base64 / Zlib / JSON<br/>(protocol.py + models.py)"]
+        ADB["AdbClient<br/>shlex.quote 安全封装<br/>+ QEMU 截图超时回退<br/>(adb.py)"]
+    end
+
+    DEV["Android 设备 / 模拟器<br/>CodeLocator SDK (Broadcast)"]
+
+    UI --> CMD
+    MCP --> CMD
+    CLI --> CMD
+    CMD --> PROTO --> ADB --> DEV
+```
+
+---
+
+<details>
+<summary><strong>CLI 常用命令与 EditType 速查表（点击展开）</strong></summary>
+
+### 常用命令
 
 ```bash
-# 设备管理
+# 设备与 UI 检查
 aidb devices                            # 列出已连接设备
-
-# UI 检查
-aidb layout                             # 查看 View 层级树
-aidb layout --json                      # JSON 格式输出
+aidb layout [--json]                    # 查看 View 层级树
 aidb activity                           # 查看当前 Activity + Fragment
 aidb touch 540 960                      # 定位坐标 (540, 960) 的 View
 
-# UI 操控
+# 操控、跳转与文件
 aidb click 540 960                      # 模拟点击
 aidb edit <view_addr> T "新文字"         # 修改 View 文字
 aidb edit <view_addr> P "16,8,16,8"     # 修改 padding
-aidb edit <view_addr> A "0.5"           # 修改透明度
-
-# 导航
 aidb schema "myapp://home"              # 发送深度链接
-
-# 文件
 aidb files                              # 浏览应用文件
 aidb file-op <source> <target> copy     # 文件操作
-
-# 截图 & 数据
-aidb capture <view_addr> -o shot.png    # View 截图
-aidb view-data <view_addr>              # 获取 View 数据
-aidb view-data <view_addr> --set "data" # 设置 View 数据
+aidb capture <view_addr> -o shot.png    # 单 View 截图
+aidb view-data <view_addr> [--set "..."] # 读写 View 数据
 ```
 
-### 全局选项
+全局选项：`--device / -d <serial>`（多设备指定序列号）、`--json`（JSON 输出）。
 
-| 选项 | 说明 |
-|------|------|
-| `--device`, `-d` | 指定设备序列号（多设备场景） |
-| `--json` | 以 JSON 格式输出 |
-
-### EditType 速查表
+### EditType 代码速查
 
 | 代码 | 属性 | 示例 |
 |------|------|------|
@@ -133,87 +179,21 @@ aidb view-data <view_addr> --set "data" # 设置 View 数据
 | `TXY` | 位移 | `aidb edit <addr> TXY "10,20"` |
 | `SCXY` | 缩放 | `aidb edit <addr> SCXY "1.5,1.5"` |
 
-## MCP Server
+</details>
 
-启动 MCP Server，让 AI agent 直接调用：
-
-```bash
-aidb serve
-```
-
-### 配置到 Claude Code / Cursor
-
-```json
-{
-  "mcpServers": {
-    "aidb-locator": {
-      "command": "aidb",
-      "args": ["serve"]
-    }
-  }
-}
-```
-
-### 可用的 MCP Tools
-
-| Tool | 说明 |
-|------|------|
-| `aidb_grab_layout` | 获取 View 层级树 + Activity/Fragment |
-| `aidb_edit_view` | 编辑 View 属性 |
-| `aidb_get_touch_view` | 坐标定位 View |
-| `aidb_mock_touch` | 模拟点击 |
-| `aidb_send_schema` | 发送深度链接 |
-| `aidb_list_files` | 文件目录树 |
-| `aidb_operate_file` | 文件操作 |
-| `aidb_capture_view` | View 截图（返回 PNG 图片） |
-| `aidb_get_view_data` | 获取 View 数据 |
-| `aidb_set_view_data` | 设置 View 数据 |
-
-## 架构
-
-```
-aidb_locator/
-├── adb.py          # ADB 通信层（subprocess 封装）
-├── protocol.py     # CodeLocator 协议（编码/解码/常量）
-├── models.py       # 数据模型（上游 JSON 字段映射）
-├── commands.py     # 10 项能力的高层 API
-├── cli.py          # Click CLI
-└── mcp_server.py   # MCP Server
-```
-
-依赖方向：`cli / mcp_server → commands → protocol → adb`
-
-## 工作原理
-
-aidb-locator 是 CodeLocator 协议的独立客户端，通过标准 ADB broadcast 与设备端 SDK 通信：
-
-```
-CLI / MCP Server
-    ↓ 调用
-CodeLocator (commands.py)
-    ↓ 编码参数
-Protocol (protocol.py)
-    ↓ 发送 broadcast
-ADB Client (adb.py)
-    ↓ adb shell am broadcast
-设备端 CodeLocator SDK
-    ↓ 返回结果
-JSON 解析 → 结构化输出
-```
-
-无需 Android Studio，任何能执行 `adb` 的环境都能使用。
-
-## 开发
+## 本地开发与测试
 
 ```bash
 git clone https://github.com/chdendi/aidb-locator.git
 cd aidb-locator
-pip install -e .
-pytest tests/ -v
+pip install -e ".[dev]"
+
+pytest                                # Python 单元测试与 UI API 测试
+node --test tests/ui/test_findViewAt.mjs  # 前端 View 命中算法单测
 ```
 
 ## License
 
-Apache 2.0 — 详见 [LICENSE](LICENSE)。
+Apache 2.0 — 详见 [LICENSE](./LICENSE)。
 
-本项目是 [CodeLocator](https://github.com/bytedance/CodeLocator) 协议的 CLI/MCP 客户端，CodeLocator 由 ByteDance 开发。
+本项目是 [CodeLocator](https://github.com/bytedance/CodeLocator) 协议的独立 CLI / MCP / Web UI 客户端，CodeLocator 由 ByteDance 开发。
